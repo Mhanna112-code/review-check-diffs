@@ -12,6 +12,9 @@
    new line], ...]] --> pairs each moved line (blank ones left out) with where it is now. Both
    lines of a pair go into the set with git's text, and must be the same text:
    moved changed  a pair whose old and new lines differ in git, or that git doesn't have
+   A new thing's code isn't drawn either: a marker <!-- map-new [file, [line, ...]] --> names the
+   lines git adds for it (blank ones left out). Each goes into the set with git's text:
+   not added    a named line git doesn't add
 3. Fails when the two sets of (side, file, line, text) differ (blank lines and spaces at the end
    of a line left out):
    not in map   a line git has that the comment doesn't show (or shows differently)
@@ -27,6 +30,7 @@ import sys
 
 MARK = re.compile(r"^\s*<!-- map-check (.*) -->$")
 MOVED = re.compile(r"<!-- map-moved (.*?) -->")
+NEW = re.compile(r"<!-- map-new (.*?) -->")
 
 
 def git(*args):
@@ -77,6 +81,17 @@ def verify(base, head, comment, notes=None):
                     problems.append((new_path, n, "out of order", "moved lines paired out of their order"))
                 map_lines.add(("-", old_path, o, was.rstrip()))
                 map_lines.add(("+", new_path, n, now.rstrip()))
+        for nw in NEW.finditer(l):
+            path, nums = json.loads(nw.group(1))
+            for k, n in enumerate(nums):
+                now = changes.get(("+", path, n))
+                if now is None or not now.strip():
+                    problems.append((path, n, "not added", f"the map says {path}:{n} is a line of a new thing; "
+                                     "git's diff doesn't add it"))
+                    continue
+                if k and n <= nums[k - 1]:
+                    problems.append((path, n, "out of order", "a new thing's lines named out of their order"))
+                map_lines.add(("+", path, n, now.rstrip()))
     for i, l in enumerate(lines):
         m = MARK.match(l)
         if not m:
