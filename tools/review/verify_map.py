@@ -64,8 +64,15 @@ def verify(base, head, comment):
         end = next(k for k in range(i + 2, len(lines)) if lines[k] == indent + "```")
         rows = [r[len(indent):] for r in lines[i + 2:end]]
         last = {}
-        for row, side, path, n in sorted((row + k, side, path, first + k) for side, path, first, row, count
-                                         in json.loads(m.group(1)) for k in range(count)):
+        claims = sorted((row + k, side, path, first + k) for side, path, first, row, count
+                        in json.loads(m.group(1)) for k in range(count))
+        if fence.strip() == "```diff":                           # a + / - row the marker doesn't name
+            named = {row for row, *_ in claims}
+            for row, shown in enumerate(rows):
+                if row not in named and shown[:2] in ("+ ", "- ") and shown[2:].strip():
+                    problems.append((claims[0][2], claims[0][3], "not in git", f"the map shows `{shown.strip()}` "
+                                     f"(row {row} of this block) as a changed line, but no line of git's diff is behind it"))
+        for row, side, path, n in claims:
             if row >= len(rows):
                 continue
             shown = rows[row]
@@ -76,6 +83,19 @@ def verify(base, head, comment):
             if last.get((side, path), 0) >= n:
                 problems.append((path, n, "out of order", "shown above a line that comes before it"))
             last[(side, path)] = n
+
+    # the two sets the check compares, printed side by side so they can be vetted: one row per
+    # (side, file, line); "(missing)" where a set has no such line, ❌ where the two differ
+    print(f"git_lines: git diff {base[:7]}..{git('rev-parse', '--short', head).strip()}, "
+          "changed .gd lines, blank ones left out")
+    print("map_lines: the rows the map's markers name, with the sign and text shown in each row")
+    for side, path, n in sorted({(s, p, k) for s, p, k, _ in git_lines | map_lines},
+                                key=lambda x: (x[1], x[2], x[0] != "-")):
+        g = [t for s, p, k, t in git_lines if (s, p, k) == (side, path, n)]
+        m = sorted(t for s, p, k, t in map_lines if (s, p, k) == (side, path, n))
+        mark = "✅" if g == m else "❌"
+        print(f"{mark} {side} {path}:{n}   git: {repr(g[0]) if g else '(missing)'}   "
+              f"map: {', '.join(map(repr, m)) if m else '(missing)'}")
 
     if map_lines != git_lines:
         for side, path, n, text in sorted(git_lines - map_lines):
@@ -92,6 +112,7 @@ if __name__ == "__main__":
     ap.add_argument("comment")
     ap.add_argument("--out", help="where to write the result, as Markdown")
     a = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")
     with open(a.comment, encoding="utf-8") as f:
         problems, total = verify(git("merge-base", a.base, a.head).strip(), a.head, f.read())
     if problems:
@@ -102,6 +123,5 @@ if __name__ == "__main__":
     if a.out:
         with open(a.out, "w", encoding="utf-8") as f:
             f.write("\n".join(result) + "\n")
-    sys.stdout.reconfigure(encoding="utf-8")
     print("\n".join(result))
     sys.exit(1 if problems else 0)
