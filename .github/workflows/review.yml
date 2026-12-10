@@ -18,6 +18,13 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Read the ticks in the comment so far (unchanged code keeps its tick)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh api --paginate "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments"
+          --jq '.[] | select(.body | contains("<!-- review-map -->")) | .body' > "$RUNNER_TEMP/ticked.md" || true
+
       - name: Review map (what changed, where; checked against git)
         id: map
         continue-on-error: true
@@ -25,6 +32,7 @@ jobs:
           python tools/review/review_map.py
           "origin/${{ github.base_ref }}" "${{ github.event.pull_request.head.sha }}"
           --out "$RUNNER_TEMP/map.md"
+          --ticked "$RUNNER_TEMP/ticked.md"
           --link "${{ github.server_url }}/${{ github.repository }}/blob/${{ github.event.pull_request.head.sha }}"
 
       - name: Put the comment together

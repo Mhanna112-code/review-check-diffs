@@ -14,8 +14,11 @@ Fails:
                  removed code) where git has different text from what the map shows there
 
 Shows:
-  Files    a folder tree of the files the PR touched (new / modified / removed); under a
-           file, "Moved to <file>" opening to the code that moved there unchanged
+  Files    a folder tree of the files the PR touched (new / modified / removed). Under a new or
+           modified file, its new functions and its new variables, each a closed toggle with a
+           count, each name with the same checkbox as its entry in Changes (ticking one ticks
+           both). Under a file code moved out of unchanged, just "Moved to <file>": the moved
+           lines aren't drawn; a hidden marker pairs each with where it is now, for verify_map.py
   Changes  every changed (new / modified / removed) thing: under each changed function that
            names it directly (not in a string), or on its own when none does. Only functions
            have things under them; other users (a variable, a string, a scene) are listed
@@ -84,21 +87,15 @@ class ReviewMap(Review):
         ones left out."""
         return {(p, n): t for p, d in self.diff.items() for n, t in d[side].items() if t.strip()}
 
-    def diff_rows(self, old, new, moved=False):
+    def diff_rows(self, old, new):
         """Every line of one thing as (text, place) rows, for drawn(). place lists where the line is
         in git's diff: ("-", file, old line) and/or ("+", file, new line); None for a line that's
         only context.
           old only (removed):  every line "- ", each its old line
           new only (new):      every line "+ ", each its new line
-          old and new:         modified: "- " / "+ " exactly where git's diff has the line
-          moved:               the same code moved to another file: each line once, as it is now,
-                               as both its new line and (blank lines left out) its old line"""
+          old and new:         modified: "- " / "+ " exactly where git's diff has the line"""
         a = old.full.split("\n") if old else []
         b = new.full.split("\n") if new else []
-        if moved:
-            olds = [old.first + i for i, l in enumerate(a) if l.strip()]
-            return [(l, [("+", new.path, new.first + j)] + ([("-", old.path, olds.pop(0))] if l.strip() and olds else []))
-                    for j, l in enumerate(b)]
         gone = self.diff.get(old.path, {}).get("-", {}) if old else {}
         added = self.diff.get(new.path, {}).get("+", {}) if new else {}
         out, i, j = [], 0, 0
@@ -234,6 +231,35 @@ class ReviewMap(Review):
         return (f"Every change is in this map: {total} changed line(s) in {len(self.diff)} script(s) "
                 f"(git diff, blank lines left out) and {len(self.touched)} changed file(s).")
 
+    def new_in_file(self, p):
+        """The new functions and new variables declared in file p, as two closed toggles."""
+        fresh = sorted((it for it in self.h.items.values() if it.path == p and self.status.get(it.key) == "new"),
+                       key=lambda x: x.line)
+        out = []
+        for title, group in (("Functions", [it for it in fresh if it.kind not in VALUE_KINDS]),
+                             ("Variables", [it for it in fresh if it.kind in VALUE_KINDS])):
+            if not group:
+                continue
+            names = ", ".join(f"<code>{html.escape(it.name)}</code>" for it in group)
+            rows = [f"{self.box(self.tick_id(it, False))}<code>{html.escape(it.name)}</code> · "
+                    + self.anchor("+", it.path, it.line, f"{it.path}:{it.line}", it.text.split(chr(10))[0])
+                    for it in group]
+            out.append(f"<details><summary>{title} ({len(group)}): {names}</summary>\n\n" + "\n".join(rows)
+                       + "\n\n</details>")
+        return out
+
+    def moved_marker(self, g, it):
+        """A hidden marker for code moved unchanged: [old file, new file, [[old line, new line], ...]],
+        blank lines left out. Its lines aren't drawn; verify_map.py checks each pair is in git's
+        diff with the same text on both sides."""
+        a, b = g.full.split("\n"), it.full.split("\n")
+        olds = [(g.first + i, l) for i, l in enumerate(a) if l.strip()]
+        news = [(it.first + j, l) for j, l in enumerate(b) if l.strip()]
+        for (o, lo), (n, ln) in zip(olds, news):
+            self.shown["-"][(g.path, o)] = lo
+            self.shown["+"][(it.path, n)] = ln
+        return f"<!-- map-moved {json.dumps([g.path, it.path, [[o, n] for (o, _), (n, _) in zip(olds, news)]])} -->"
+
     def anchor(self, side, path, line, label, want, last=None):
         """A link to `path` at `line`: in the PR's version ("+") or the version before it ("-").
         `want` is the text that line must have; check_links compares it with git. `last`: the
@@ -246,7 +272,10 @@ class ReviewMap(Review):
         return f'<a href="{base}/{path}{span}">{label}</a>'
 
     def folder_tree(self):
-        """Files with new / modified / removed; under a file, the code that moved out of it."""
+        """Files with new / modified / removed. Under a new or modified file, the new functions and
+        the new variables declared in it, each a closed toggle with a count; each name has the same
+        checkbox as its entry in Changes. Under a file code moved out of unchanged, one line,
+        "Moved to <file>", with a hidden marker pairing each moved line with where it is now."""
         tags = {"A": "new", "M": "modified", "D": "removed"}
         touched = sorted(p for _, p in self.touched)
         tag_of = {p: tags.get(st[0], "modified") for st, p in self.touched}
@@ -256,17 +285,14 @@ class ReviewMap(Review):
             for p in [q for q in touched if os.path.dirname(q) == d]:
                 out.append(f"<li><!-- map-file {p} --><code>{html.escape(os.path.basename(p))}</code> {tag_of[p]}")
                 self.files_shown.add(p)
+                out += self.new_in_file(p)
                 dests = {}
                 for g, it, same in self.moved_out:
                     if g.path == p and same:          # moved and changed ones are in Changes
                         dests.setdefault(it.path, []).append((g, it))
                 for dest, pairs in sorted(dests.items()):
-                    block = [("```gdscript", None)]
-                    for k, (g, it) in enumerate(sorted(pairs, key=lambda x: x[0].line)):
-                        block += [("", None)] * (k > 0) + self.diff_rows(g, it, moved=True)
-                    code = "\n".join(self.drawn(block + [("```", None)]))
-                    out.append(f"<details><summary>Moved to <code>{html.escape(dest)}</code></summary>"
-                               f"\n\n{code}\n\n</details>")
+                    marks = "".join(self.moved_marker(g, it) for g, it in sorted(pairs, key=lambda x: x[0].line))
+                    out.append(f"<br>Moved to <code>{html.escape(dest)}</code>{marks}")
                 out.append("</li>")
             out.append("</ul></li>")
         out.append("</ul>")

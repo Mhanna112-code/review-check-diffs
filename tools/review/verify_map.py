@@ -8,11 +8,16 @@
    is a hidden marker, <!-- map-check [[side, file, first line, first row, count], ...] -->,
    saying which of the block's rows (counted from 0 after the opening ```) show which line. The
    line number comes from the marker; the sign and text come from the row itself.
+   Code moved unchanged isn't drawn: a marker <!-- map-moved [old file, new file, [[old line,
+   new line], ...]] --> pairs each moved line (blank ones left out) with where it is now. Both
+   lines of a pair go into the set with git's text, and must be the same text:
+   moved changed  a pair whose old and new lines differ in git, or that git doesn't have
 3. Fails when the two sets of (side, file, line, text) differ (blank lines and spaces at the end
    of a line left out):
    not in map   a line git has that the comment doesn't show (or shows differently)
    not in git   a line the comment shows that git doesn't have (or has differently)
-   out of order within a block, one file's lines don't go down the file in order
+   out of order within a block, one file's lines don't go down the file in order,
+                or moved lines are paired out of their order in either file
 """
 import argparse
 import json
@@ -21,6 +26,7 @@ import subprocess
 import sys
 
 MARK = re.compile(r"^\s*<!-- map-check (.*) -->$")
+MOVED = re.compile(r"<!-- map-moved (.*?) -->")
 
 
 def git(*args):
@@ -57,6 +63,20 @@ def verify(base, head, comment, notes=None):
                  if text.strip()}
     map_lines, problems, markers = set(), [], []
     lines = comment.split("\n")
+    changes = git_changes(base, head)
+    for l in lines:
+        for mv in MOVED.finditer(l):
+            old_path, new_path, pairs = json.loads(mv.group(1))
+            for k, (o, n) in enumerate(pairs):
+                was, now = changes.get(("-", old_path, o)), changes.get(("+", new_path, n))
+                if was is None or now is None or was.rstrip() != now.rstrip() or not was.strip():
+                    problems.append((new_path, n, "moved changed", f"the map says {old_path}:{o} moved unchanged "
+                                     f"to {new_path}:{n}; git has `{was}` before and `{now}` after"))
+                    continue
+                if k and (o <= pairs[k - 1][0] or n <= pairs[k - 1][1]):
+                    problems.append((new_path, n, "out of order", "moved lines paired out of their order"))
+                map_lines.add(("-", old_path, o, was.rstrip()))
+                map_lines.add(("+", new_path, n, now.rstrip()))
     for i, l in enumerate(lines):
         m = MARK.match(l)
         if not m:

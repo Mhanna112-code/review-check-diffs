@@ -1,0 +1,32 @@
+name: Review map ticks
+
+# Ticking one copy of an entry in the review-map comment ticks every copy (they share a tick ID).
+# Clicking a checkbox edits the comment, which starts this. Its own edit doesn't start it again.
+on:
+  issue_comment:
+    types: [edited]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  sync:
+    if: github.event.issue.pull_request && contains(github.event.comment.body, '<!-- review-map -->') && github.event.sender.type != 'Bot'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tick every copy of what was just clicked
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python tools/review/sync_ticks.py "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/body.md"
+          if [ -s "$RUNNER_TEMP/body.md" ]; then
+            gh api -X PATCH "repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}" \
+              -F "body=@$RUNNER_TEMP/body.md" > /dev/null
+            echo "Copies ticked to match."
+          else
+            echo "Nothing to match."
+          fi
