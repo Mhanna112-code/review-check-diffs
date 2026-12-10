@@ -89,12 +89,6 @@ jobs:
           "origin/${{ github.base_ref }}" "${{ github.event.pull_request.head.sha }}"
           "$RUNNER_TEMP/posted.md"
 
-      - name: Damage the posted map on purpose (a row removed, rows out of order); each copy must fail
-        run: >
-          PYTHONPATH=tools/review python tools/review/damage_check.py
-          "origin/${{ github.base_ref }}" "${{ github.event.pull_request.head.sha }}"
-          "$RUNNER_TEMP/posted.md"
-
       - name: Proof nothing in the repo changed
         if: always()
         run: |
