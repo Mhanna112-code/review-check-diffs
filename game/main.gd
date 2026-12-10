@@ -21,3 +21,10 @@ func add(a: int, b: int) -> int:
 
 func greet(who: String) -> String:
 	return "hi " + who
+
+
+func count_down() -> void:
+	print(4)
+	print(3)
+	print(2)
+	print(1)
