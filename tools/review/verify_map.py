@@ -64,8 +64,15 @@ def verify(base, head, comment):
         end = next(k for k in range(i + 2, len(lines)) if lines[k] == indent + "```")
         rows = [r[len(indent):] for r in lines[i + 2:end]]
         last = {}
-        for row, side, path, n in sorted((row + k, side, path, first + k) for side, path, first, row, count
-                                         in json.loads(m.group(1)) for k in range(count)):
+        claims = sorted((row + k, side, path, first + k) for side, path, first, row, count
+                        in json.loads(m.group(1)) for k in range(count))
+        if fence.strip() == "```diff":                           # a + / - row the marker doesn't name
+            named = {row for row, *_ in claims}
+            for row, shown in enumerate(rows):
+                if row not in named and shown[:2] in ("+ ", "- ") and shown[2:].strip():
+                    problems.append((claims[0][2], claims[0][3], "not in git", f"the map shows `{shown.strip()}` "
+                                     f"(row {row} of this block) as a changed line, but no line of git's diff is behind it"))
+        for row, side, path, n in claims:
             if row >= len(rows):
                 continue
             shown = rows[row]
