@@ -1,0 +1,91 @@
+name: Review check
+
+on:
+  pull_request:
+
+# The check can read the code and write its one PR comment. It can't push or change anything.
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    # This repo tests how git's diffs are read and shown, so it runs only the map (no rules).
+    name: Review map
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Review map (what changed, where; checked against git)
+        id: map
+        continue-on-error: true
+        run: >
+          python tools/review/review_map.py
+          "origin/${{ github.base_ref }}" "${{ github.event.pull_request.head.sha }}"
+          --out "$RUNNER_TEMP/map.md"
+          --link "${{ github.server_url }}/${{ github.repository }}/blob/${{ github.event.pull_request.head.sha }}"
+
+      - name: Put the comment together
+        run: |
+          { printf '<!-- review-map -->\n## Review map\n\n'; cat "$RUNNER_TEMP/map.md"; } > "$RUNNER_TEMP/review.md"
+
+      - name: Post the comment (one comment, updated on every push)
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: review-map
+          path: ${{ runner.temp }}/review.md
+
+      - name: Proof nothing in the repo changed
+        run: |
+          git status --porcelain
+          test -z "$(git status --porcelain)"
+
+      - name: Fail when the map found problems
+        if: steps.map.outcome == 'failure'
+        run: exit 1
+
+  posted:
+    # Its own check in the PR: takes the comment as GitHub stores it and the page as GitHub draws it,
+    # and checks both against git with verify_map.py, which uses no code of the map.
+    name: Posted map matches git
+    needs: review
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download the comment as GitHub stores it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh api --paginate "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments"
+          --jq '.[] | select(.body | contains("<!-- review-map -->")) | .body' > "$RUNNER_TEMP/posted.md"
+
+      - name: Have GitHub draw it (the HTML of the page you see)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh api markdown -f mode=gfm -f context="${{ github.repository }}"
+          -F text=@"$RUNNER_TEMP/posted.md" > "$RUNNER_TEMP/page.html"
+
+      - name: Print the git diff the check reads (compare with the Files changed tab)
+        run: >
+          git diff -U0 --no-renames --no-color --no-ext-diff
+          "$(git merge-base origin/${{ github.base_ref }} ${{ github.event.pull_request.head.sha }})"
+          "${{ github.event.pull_request.head.sha }}" -- '*.gd'
+
+      - name: Check both against git (verify_map.py)
+        run: >
+          python tools/review/verify_map.py
+          "origin/${{ github.base_ref }}" "${{ github.event.pull_request.head.sha }}"
+          "$RUNNER_TEMP/posted.md" --page "$RUNNER_TEMP/page.html"
+
+      - name: Proof nothing in the repo changed
+        if: always()
+        run: |
+          git status --porcelain
+          test -z "$(git status --porcelain)"
