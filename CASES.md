@@ -18,7 +18,7 @@ How to check one case:
 | # | Case | What git's diff has | PR |
 |---|---|---|---|
 | 1 | In one file: 2 lines added, 2 changed, 2 removed, each in a different place | `+` only, `-` and `+`, `-` only | |
-| 2 | A new file | every line `+`, `--- /dev/null` | |
+| 2 | A new file with 1 line | every line `+`, `--- /dev/null` | |
 | 3 | A deleted file | every line `-`, `+++ /dev/null` | |
 | 4 | A file renamed, content unchanged | the old file all `-`, the new one all `+` (renames aren't paired) | |
 | 5 | A file renamed and changed | the same, with the changed lines | |
