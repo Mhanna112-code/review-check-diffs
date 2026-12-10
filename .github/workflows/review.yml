@@ -71,11 +71,24 @@ jobs:
           "$(git merge-base origin/${{ github.base_ref }} ${{ github.event.pull_request.head.sha }})"
           "${{ github.event.pull_request.head.sha }}" -- '*.gd'
 
-      - name: Check the map's lines against git (verify_map.py; prints git_lines and map_lines side by side)
+      - name: Check the map's lines against git (verify_map.py)
+        id: verify
+        continue-on-error: true
         run: >
           python tools/review/verify_map.py
           "origin/${{ github.base_ref }}" "${{ github.event.pull_request.head.sha }}"
           "$RUNNER_TEMP/posted.md"
+          --sets "$RUNNER_TEMP/sets.txt" --markers "$RUNNER_TEMP/markers.txt"
+
+      - name: git_lines beside map_lines (the two sets the check above compared)
+        run: cat "$RUNNER_TEMP/sets.txt"
+
+      - name: Each marker m and verify's variables for it (fence, indent, end, rows, claims, last)
+        run: cat "$RUNNER_TEMP/markers.txt"
+
+      - name: Fail when the check failed
+        if: steps.verify.outcome == 'failure'
+        run: exit 1
 
       - name: Proof nothing in the repo changed
         if: always()
