@@ -48,12 +48,14 @@ def git_changes(base, head):
     return out
 
 
-def verify(base, head, comment):
+def verify(base, head, comment, notes=None):
     """([(file, line, rule, message)], how many changed lines git has): the comment's changed lines
-    against git's, and their order."""
+    against git's, and their order. notes: a dict to get the two printouts as lines, "sets" (git_lines
+    beside map_lines) and "markers" (each marker m and the rows it names); without it, the sets are
+    printed."""
     git_lines = {(side, path, n, text.rstrip()) for (side, path, n), text in git_changes(base, head).items()
                  if text.strip()}
-    map_lines, problems = set(), []
+    map_lines, problems, markers = set(), [], []
     lines = comment.split("\n")
     for i, l in enumerate(lines):
         m = MARK.match(l)
@@ -66,6 +68,7 @@ def verify(base, head, comment):
         last = {}
         claims = sorted((row + k, side, path, first + k) for side, path, first, row, count
                         in json.loads(m.group(1)) for k in range(count))
+        markers.append(marker_notes(len(markers) + 1, i, m, fence, indent, end, rows, claims))
         if fence.strip() == "```diff":                           # a + / - row the marker doesn't name
             named = {row for row, *_ in claims}
             for row, shown in enumerate(rows):
@@ -84,18 +87,23 @@ def verify(base, head, comment):
                 problems.append((path, n, "out of order", "shown above a line that comes before it"))
             last[(side, path)] = n
 
-    # the two sets the check compares, printed side by side so they can be vetted: one row per
+    # the two sets the check compares, side by side so they can be vetted: one row per
     # (side, file, line); "(missing)" where a set has no such line, ❌ where the two differ
-    print(f"git_lines: git diff {base[:7]}..{git('rev-parse', '--short', head).strip()}, "
-          "changed .gd lines, blank ones left out")
-    print("map_lines: the rows the map's markers name, with the sign and text shown in each row")
+    sets = [f"git_lines: git diff {base[:7]}..{git('rev-parse', '--short', head).strip()}, "
+            "changed .gd lines, blank ones left out",
+            "map_lines: the rows the map's markers name, with the sign and text shown in each row"]
     for side, path, n in sorted({(s, p, k) for s, p, k, _ in git_lines | map_lines},
                                 key=lambda x: (x[1], x[2], x[0] != "-")):
         g = [t for s, p, k, t in git_lines if (s, p, k) == (side, path, n)]
         m = sorted(t for s, p, k, t in map_lines if (s, p, k) == (side, path, n))
         mark = "✅" if g == m else "❌"
-        print(f"{mark} {side} {path}:{n}   git: {repr(g[0]) if g else '(missing)'}   "
-              f"map: {', '.join(map(repr, m)) if m else '(missing)'}")
+        sets.append(f"{mark} {side} {path}:{n}   git: {repr(g[0]) if g else '(missing)'}   "
+                    f"map: {', '.join(map(repr, m)) if m else '(missing)'}")
+    if notes is None:
+        print("\n".join(sets))
+    else:
+        notes["sets"] = sets
+        notes["markers"] = [line for one in markers for line in one] or ["no markers found in the comment"]
 
     if map_lines != git_lines:
         for side, path, n, text in sorted(git_lines - map_lines):
@@ -105,16 +113,47 @@ def verify(base, head, comment):
     return problems, len(git_lines)
 
 
+def marker_notes(number, i, m, fence, indent, end, rows, claims):
+    """verify's variables for one marker, as it had them (line numbers counted from 0, like i)."""
+    notes = [f"marker {number}",
+             f"  i            = {i}   (the comment's line holding the marker)",
+             f"  m.group(0)   = {m.group(0)!r}",
+             f"  m.group(1)   = {m.group(1)!r}",
+             f"  fence        = {fence!r}   (line i + 1 = {i + 1})",
+             f"  indent       = {indent!r}",
+             f"  end          = {end}   (the closing fence's line)",
+             f"  rows         = lines {i + 2}..{end - 1} with the indent cut off, {len(rows)} row(s):"]
+    notes += [f"    rows[{row}] = {shown!r}" for row, shown in enumerate(rows)]
+    notes.append(f"  json.loads(m.group(1)) = {json.loads(m.group(1))}")
+    notes.append(f"  claims       = (row, side, path, line), {len(claims)} claim(s), sorted by row:")
+    last = {}
+    for row, side, path, n in claims:
+        before = last.get((side, path), 0)
+        notes.append(f"    {(row, side, path, n)}   last[{(side, path)!r}] was {before}"
+                     f"{' → out of order' if before >= n else ''}")
+        last[(side, path)] = n
+    return notes + [""]
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("base")
     ap.add_argument("head")
     ap.add_argument("comment")
     ap.add_argument("--out", help="where to write the result, as Markdown")
+    ap.add_argument("--sets", help="where to write git_lines beside map_lines (else they're printed)")
+    ap.add_argument("--markers", help="where to write each marker m and the rows it names")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
+    notes = {}
     with open(a.comment, encoding="utf-8") as f:
-        problems, total = verify(git("merge-base", a.base, a.head).strip(), a.head, f.read())
+        problems, total = verify(git("merge-base", a.base, a.head).strip(), a.head, f.read(), notes)
+    for path, key in ((a.sets, "sets"), (a.markers, "markers")):
+        if path:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("\n".join(notes[key]) + "\n")
+    if not a.sets:
+        print("\n".join(notes["sets"]))
     if problems:
         result = [f"### ❌ {len(problems)} problem(s) found by verify_map.py: the map doesn't match git"]
         result += [f"- **{rule}** · {path}:{n} · {msg}" for path, n, rule, msg in problems]
