@@ -21,8 +21,8 @@ Shows:
            lines aren't drawn; a hidden marker pairs each with where it is now, for verify_map.py
   Changes  every changed (new / modified / removed) thing: under each changed function that
            names it directly (not in a string), or on its own when none does. Only functions
-           have things under them; other users (a variable, a string, a scene) are listed
-           in the entry as "Also used by", each linked. Unchanged things are never shown
+           have things under them; other users (a variable, a string, a scene) aren't listed.
+           Unchanged things are never shown
            (VS Code has the call tree). Each entry: a checkbox, its name, its tag, its place,
            its whole code with changed lines marked (+ / -), "Code now" for a modified function,
            then the changed things it uses in two toggles, Variables and Functions, each entry
@@ -333,9 +333,6 @@ class ReviewMap(Review):
         """A checkbox and a toggle: its code, then Variables and Functions it uses, each a toggle."""
         pad = "  " * depth
         out = [f"{pad}{self.box(self.tick_id(it, removed))}<details><summary>{self.head_line(it, removed)}</summary>", ""]
-        also = self.also_used_by(it, removed)
-        if also:
-            out += [f"{pad}  Also used by: " + " · ".join(also), ""]
         out += [f"{pad}  {l}" if l else "" for l in self.drawn(self.code(it, removed))]
         kids = [(k, kr) for k, kr in self.uses(it, removed)
                 if it.kind == "func" and k.key not in stack and (kr or self.is_changed(k))]  # only under functions
@@ -351,31 +348,6 @@ class ReviewMap(Review):
                 out += [f"{pad}  </details>", ""]
             out += ["", f"{pad}  </blockquote>", ""]
         return out + [f"{pad}  </details>", ""]
-
-    def also_used_by(self, it, removed):
-        """What uses it besides functions naming it: variables, constants, inner classes, a string
-        naming it, a scene. Listed in its entry, each linked to its line; the map nests under none."""
-        proj, side = (self.b, "-") if removed else (self.h, "+")
-        seen, out = set(), []
-
-        def add(label, path, n, text):
-            if (label, path, n) not in seen:
-                seen.add((label, path, n))
-                out.append(f"{label} ({self.anchor(side, path, n, f'{path}:{n}', text)})")
-
-        def line_of(user, text):          # the file line of `text` inside `user`
-            rows = user.text.split("\n")
-            return user.line + rows.index(text) if text in rows else user.line
-
-        for u, text in proj.users.get(it.key, []):
-            if u.kind != "func":
-                add(f"{'inner class' if u.kind == 'class' else u.kind} <code>{u.name}</code>", u.path, line_of(u, text), text)
-        for u, text in proj.in_strings.get(it.key, []):
-            if u.kind == "func":
-                add(f'"{it.name}" in a string in <code>{u.name}</code>', u.path, line_of(u, text), text)
-        for p, n in proj.data_refs.get(it.name, []):
-            add(f"<code>{p}</code>", p, n, proj.files[p].split("\n")[n - 1])
-        return out
 
     def head_line(self, it, removed):
         """Name, new / modified / removed (nothing = unchanged), place, and "moved from" if it moved."""
