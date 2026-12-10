@@ -240,11 +240,10 @@ class ReviewMap(Review):
                              ("Variables", [it for it in fresh if it.kind in VALUE_KINDS])):
             if not group:
                 continue
-            names = ", ".join(f"<code>{html.escape(it.name)}</code>" for it in group)
             rows = [f"{self.box(self.tick_id(it, False))}<code>{html.escape(it.name)}</code> · "
                     + self.anchor("+", it.path, it.line, f"{it.path}:{it.line}", it.text.split(chr(10))[0])
                     for it in group]
-            out.append(f"<details><summary>{title} ({len(group)}): {names}</summary>\n\n" + "\n".join(rows)
+            out.append(f"<details><summary>{title} ({len(group)})</summary>\n\n" + "\n".join(rows)
                        + "\n\n</details>")
         return out
 
@@ -336,8 +335,7 @@ class ReviewMap(Review):
                                  ("Functions", [k for k in kids if k[0].kind not in VALUE_KINDS])):
                 if not group:
                     continue
-                names = ", ".join(f"<code>{k.name}</code>" for k, _ in group)
-                out += [f"{pad}  <details><summary><b>{title} ({len(group)})</b>: {names}</summary>", ""]
+                out += [f"{pad}  <details><summary><b>{title} ({len(group)})</b></summary>", ""]
                 for kid, kid_removed in group:
                     out += self.entry(kid, kid_removed, stack + (kid.key,), depth + 1)
                 out += [f"{pad}  </details>", ""]
