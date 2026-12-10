@@ -24,7 +24,7 @@ Shows:
            have things under them; other users (a variable, a string, a scene) aren't listed.
            Unchanged things are never shown
            (VS Code has the call tree). Each entry: a checkbox, its name, its tag, its place,
-           its whole code with changed lines marked (+ / -), "Code now" for a modified function,
+           its whole code with changed lines marked (+ / -) (a new one: no code, just its name), "Code now" for a modified function,
            then the changed things it uses in two toggles, Variables and Functions, each entry
            the same shape. A comment or ## change counts as a change. A name declared again in
            one file is its own entry; changed lines outside every function and member (extends,
@@ -257,6 +257,15 @@ class ReviewMap(Review):
                        + "\n\n</details>")
         return out
 
+    def new_marker(self, it):
+        """A hidden marker for a new thing, whose code isn't drawn: [file, [line, ...]], every line of
+        it git's diff adds (blank ones left out). verify_map.py checks git adds each one."""
+        added = self.diff.get(it.path, {}).get("+", {})
+        lines = [it.first + j for j, l in enumerate(it.full.split("\n")) if added.get(it.first + j, "").strip()]
+        for n in lines:
+            self.shown["+"][(it.path, n)] = added[n]
+        return f"<!-- map-new {json.dumps([it.path, lines])} -->"
+
     def moved_marker(self, g, it):
         """A hidden marker for code moved unchanged: [old file, new file, [[old line, new line], ...]],
         blank lines left out. Its lines aren't drawn; verify_map.py checks each pair is in git's
@@ -371,8 +380,8 @@ class ReviewMap(Review):
         if removed:
             return plain(["```diff"]) + self.diff_rows(it, None) + plain(["```", ""])
         status = self.status.get(it.key)
-        if status == "new" or id(it) in self.again:
-            return plain(["```diff"]) + self.diff_rows(None, it) + plain(["```", ""])
+        if status == "new" or id(it) in self.again:      # a name only: no code, a hidden marker for its lines
+            return plain([self.new_marker(it), ""])
         if status != "modified":
             return plain(["```gdscript", *full, "```", ""])
         old = self.old[it.key]
