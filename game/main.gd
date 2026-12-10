@@ -8,14 +8,15 @@ var lives := 3
 
 
 func _ready() -> void:
-	print(add(1, 2))
+	print(add(2, 3))
 	print(greet("diver"))
-	print(health)
 	print(lives)
+	print("done")
 
 
 func add(a: int, b: int) -> int:
-	return a + b
+	var sum := a + b
+	return sum
 
 
 func greet(who: String) -> String:
