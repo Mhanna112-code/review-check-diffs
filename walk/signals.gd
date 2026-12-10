@@ -4,12 +4,11 @@ extends Node
 ## signal_top(), also changed), or by no changed function ("alone").
 
 
-signal signal_modified_alone
-signal signal_modified_direct
-signal signal_modified_chain
-signal signal_removed_alone
-signal signal_removed_direct
-signal signal_removed_chain
+signal signal_modified_alone(amount: int)
+signal signal_modified_direct(amount: int)
+signal signal_modified_chain(amount: int)
+signal signal_new_direct
+signal signal_new_chain
 
 
 func _ready() -> void:
@@ -23,12 +22,13 @@ func signal_untouched() -> void:
 
 
 func signal_direct() -> void:
-	print(signal_modified_direct.get_name(), signal_removed_direct.get_name())
+	print(signal_modified_direct.get_name(), signal_new_direct.get_name())
 
 
 func signal_top() -> void:
+	print("signal_top runs signal_chain")
 	signal_chain()
 
 
 func signal_chain() -> void:
-	print(signal_modified_chain.get_name(), signal_removed_chain.get_name())
+	print(signal_modified_chain.get_name(), signal_new_chain.get_name())

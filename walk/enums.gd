@@ -4,12 +4,11 @@ extends Node
 ## enum_top(), also changed), or by no changed function ("alone").
 
 
-enum EnumModifiedAlone { SMALL, LARGE }
-enum EnumModifiedDirect { SMALL, LARGE }
-enum EnumModifiedChain { SMALL, LARGE }
-enum EnumRemovedAlone { SMALL, LARGE }
-enum EnumRemovedDirect { SMALL, LARGE }
-enum EnumRemovedChain { SMALL, LARGE }
+enum EnumModifiedAlone { SMALL, LARGE, HUGE }
+enum EnumModifiedDirect { SMALL, LARGE, HUGE }
+enum EnumModifiedChain { SMALL, LARGE, HUGE }
+enum EnumNewDirect { SMALL, LARGE }
+enum EnumNewChain { SMALL, LARGE }
 
 
 func _ready() -> void:
@@ -23,12 +22,13 @@ func enum_untouched() -> void:
 
 
 func enum_direct() -> void:
-	print(EnumModifiedDirect.SMALL, EnumRemovedDirect.SMALL)
+	print(EnumModifiedDirect.SMALL, EnumNewDirect.SMALL)
 
 
 func enum_top() -> void:
+	print("enum_top runs enum_chain")
 	enum_chain()
 
 
 func enum_chain() -> void:
-	print(EnumModifiedChain.SMALL, EnumRemovedChain.SMALL)
+	print(EnumModifiedChain.SMALL, EnumNewChain.SMALL)

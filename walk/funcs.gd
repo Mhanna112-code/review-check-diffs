@@ -18,36 +18,37 @@ func fn_untouched() -> void:
 
 
 func fn_direct() -> void:
-	print(fn_modified_direct(), fn_removed_direct())
+	print(fn_modified_direct(), fn_new_direct())
 
 
 func fn_top() -> void:
+	print("fn_top runs fn_chain")
 	fn_chain()
 
 
 func fn_chain() -> void:
-	print(fn_modified_chain(), fn_removed_chain())
+	print(fn_modified_chain(), fn_new_chain())
 
 
 func fn_modified_alone() -> int:
-	return 1
+	return 2
 
 
 func fn_modified_direct() -> int:
-	return 1
+	return 2
 
 
 func fn_modified_chain() -> int:
-	return 1
+	return 2
 
 
-func fn_removed_direct() -> int:
-	return 3
+func fn_new_direct() -> int:
+	return 4
 
 
-func fn_removed_chain() -> int:
-	return 3
+func fn_new_chain() -> int:
+	return 4
 
 
-func _input(_event: InputEvent) -> void:   # removed in the PR; only Godot called it
-	pass
+func _exit_tree() -> void:   # new; Godot calls it, so nothing in code does
+	print("bye")
