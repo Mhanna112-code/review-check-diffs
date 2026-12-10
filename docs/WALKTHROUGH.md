@@ -31,7 +31,7 @@ A new value can't stand alone through code (unchanged code can't name something 
 
 | Case | Where it shows |
 |---|---|
-| `var_new_scene_only`: an `@export var` only `stand.tscn` sets | on its own, "Also used by: walk/stand.tscn" |
+| `var_new_scene_only`: an `@export var` only `stand.tscn` sets | on its own |
 | `_exit_tree` in `funcs.gd`: new, Godot calls it | on its own |
 | `_input` in `funcs.gd`: removed, only Godot called it | on its own |
 
@@ -52,8 +52,8 @@ an enum's values, a function's body.
 | Case | Where it shows |
 |---|---|
 | `extras_shared`: modified, called by two changed functions | under `extras_first` **and** `extras_second`; one tick for both copies |
-| `extras_pick`: new, only a variable holds it | on its own, "Also used by: var extras_pick_handler" |
-| `extras_named_in_string`: new, only `call("…")` names it | on its own, "Also used by: … in a string in extras_second" |
+| `extras_pick`: new, only a variable holds it | on its own |
+| `extras_named_in_string`: new, only `call("…")` names it | on its own |
 | `extras_note`: only a comment inside it changed | on its own, modified |
 | `extras_doc`: only its `##` line changed | on its own, modified |
 | `extras.gd`'s `class_name` and file `##` lines | "lines outside functions and members" |
