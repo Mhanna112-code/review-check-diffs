@@ -3,4 +3,4 @@ extends Node
 
 
 func old_helper() -> int:
-	return 7
+	return 8
