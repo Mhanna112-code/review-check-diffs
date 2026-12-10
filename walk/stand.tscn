@@ -4,3 +4,4 @@
 
 [node name="Stand" type="Node"]
 script = ExtResource("1")
+var_new_scene_only = 5
