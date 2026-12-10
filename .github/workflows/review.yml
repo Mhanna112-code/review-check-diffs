@@ -71,19 +71,7 @@ jobs:
           "$(git merge-base origin/${{ github.base_ref }} ${{ github.event.pull_request.head.sha }})"
           "${{ github.event.pull_request.head.sha }}" -- '*.gd'
 
-      - name: Print the lines git_changes read from that diff (one per changed line, in git's order)
-        run: |
-          python - "$(git merge-base origin/${{ github.base_ref }} ${{ github.event.pull_request.head.sha }})" "${{ github.event.pull_request.head.sha }}" <<'EOF'
-          import sys
-          sys.path.insert(0, "tools/review")
-          from verify_map import git_changes
-          lines = git_changes(sys.argv[1], sys.argv[2])
-          for (side, path, n), text in lines.items():
-              print(f"{side} {path}:{n}  {text}")
-          print(f"{len(lines)} line(s), {len([t for t in lines.values() if t.strip()])} not blank")
-          EOF
-
-      - name: Check the map's lines against git (verify_map.py)
+      - name: Check the map's lines against git (verify_map.py; prints git_lines and map_lines side by side)
         run: >
           python tools/review/verify_map.py
           "origin/${{ github.base_ref }}" "${{ github.event.pull_request.head.sha }}"
