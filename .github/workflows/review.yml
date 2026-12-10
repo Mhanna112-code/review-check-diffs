@@ -95,6 +95,24 @@ jobs:
           "origin/${{ github.base_ref }}" "${{ github.event.pull_request.head.sha }}"
           "$RUNNER_TEMP/posted.md"
 
+      - name: Junk in the posted map (outside the blocks must change nothing; inside must fail)
+        if: always()
+        env:
+          JUNK_OUT: ${{ runner.temp }}/junk-comment.md
+        run: >
+          PYTHONPATH=tools/review python tools/review/inject_check.py
+          "origin/${{ github.base_ref }}" "${{ github.event.pull_request.head.sha }}"
+          "$RUNNER_TEMP/posted.md"
+
+      - name: Keep the real and the junk comment (download from the run's page)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: comments
+          path: |
+            ${{ runner.temp }}/posted.md
+            ${{ runner.temp }}/junk-comment.md
+
       - name: Proof nothing in the repo changed
         if: always()
         run: |
