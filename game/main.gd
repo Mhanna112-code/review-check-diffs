@@ -19,4 +19,4 @@ func add(a: int, b: int) -> int:
 
 
 func greet(who: String) -> String:
-	return "hello " + who
+	return "hey " + who
