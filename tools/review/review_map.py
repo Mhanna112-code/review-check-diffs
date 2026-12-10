@@ -14,10 +14,10 @@ Fails:
                  removed code) where git has different text from what the map shows there
 
 Shows:
-  Files    a folder tree of the files the PR touched (new / modified / removed). Under a new or
-           modified file, its new functions and its new variables, each a closed toggle with a
-           count, each name with the same checkbox as its entry in Changes (ticking one ticks
-           both). Under a file code moved out of unchanged, just "Moved to <file>": the moved
+  Files    a folder tree of the files the PR touched (new / modified / removed). Under a file,
+           its new, modified and removed functions and variables (not code that only moved), each
+           a closed toggle with a count, each name tagged and linked, with the same checkbox as its
+           entry in Changes (ticking one ticks both). Under a file code moved out of unchanged, just "Moved to <file>": the moved
            lines aren't drawn; a hidden marker pairs each with where it is now, for verify_map.py
   Changes  every changed (new / modified / removed) thing: under each changed function that
            names it directly (not in a string), or on its own when none does. Only functions
@@ -231,18 +231,28 @@ class ReviewMap(Review):
         return (f"Every change is in this map: {total} changed line(s) in {len(self.diff)} script(s) "
                 f"(git diff, blank lines left out) and {len(self.touched)} changed file(s).")
 
-    def new_in_file(self, p):
-        """The new functions and new variables declared in file p, as two closed toggles."""
-        fresh = sorted((it for it in self.h.items.values() if it.path == p and self.status.get(it.key) == "new"),
-                       key=lambda x: x.line)
+    def changed_in_file(self, p):
+        """File p's new, modified and removed functions and variables, as two closed toggles (code
+        that only moved is left out). Each: the same checkbox as its entry in Changes, its name, its
+        tag and a link (a removed one into the version before the PR)."""
+        order = {"new": 0, "modified": 1, "removed": 2}
+        things = [(it, False, self.status[it.key]) for it in self.h.items.values()
+                  if it.path == p and self.status.get(it.key) in ("new", "modified")]
+        things += [(g, True, "removed") for g in self.removed if g.path == p]
+        things.sort(key=lambda x: (order[x[2]], x[0].line))
         out = []
-        for title, group in (("Functions", [it for it in fresh if it.kind not in VALUE_KINDS]),
-                             ("Variables", [it for it in fresh if it.kind in VALUE_KINDS])):
+        for title, group in (("Functions", [x for x in things if x[0].kind not in VALUE_KINDS]),
+                             ("Variables", [x for x in things if x[0].kind in VALUE_KINDS])):
             if not group:
                 continue
-            rows = [f"{self.box(self.tick_id(it, False))}<code>{html.escape(it.name)}</code> · "
-                    + self.anchor("+", it.path, it.line, f"{it.path}:{it.line}", it.text.split(chr(10))[0])
-                    for it in group]
+            rows = []
+            for it, removed, tag in group:
+                first = it.text.split(chr(10))[0]
+                place = (self.anchor("-", it.path, it.line, f"was {it.path}:{it.line}", first) if removed
+                         else self.anchor("+", it.path, it.line, f"{it.path}:{it.line}", first))
+                old = None if removed else self.old.get(it.key)
+                moved = f" · moved from <code>{html.escape(old.path)}</code>" if old is not None and old.path != it.path else ""
+                rows.append(f"{self.box(self.tick_id(it, removed))}<code>{html.escape(it.name)}</code> {tag} · {place}{moved}")
             out.append(f"<details><summary>{title} ({len(group)})</summary>\n\n" + "\n".join(rows)
                        + "\n\n</details>")
         return out
@@ -271,9 +281,9 @@ class ReviewMap(Review):
         return f'<a href="{base}/{path}{span}">{label}</a>'
 
     def folder_tree(self):
-        """Files with new / modified / removed. Under a new or modified file, the new functions and
-        the new variables declared in it, each a closed toggle with a count; each name has the same
-        checkbox as its entry in Changes. Under a file code moved out of unchanged, one line,
+        """Files with new / modified / removed. Under a file, its new, modified and removed functions
+        and variables, each a closed toggle with a count; each name has the same checkbox as its
+        entry in Changes. Under a file code moved out of unchanged, one line,
         "Moved to <file>", with a hidden marker pairing each moved line with where it is now."""
         tags = {"A": "new", "M": "modified", "D": "removed"}
         touched = sorted(p for _, p in self.touched)
@@ -284,7 +294,7 @@ class ReviewMap(Review):
             for p in [q for q in touched if os.path.dirname(q) == d]:
                 out.append(f"<li><!-- map-file {p} --><code>{html.escape(os.path.basename(p))}</code> {tag_of[p]}")
                 self.files_shown.add(p)
-                out += self.new_in_file(p)
+                out += self.changed_in_file(p)
                 dests = {}
                 for g, it, same in self.moved_out:
                     if g.path == p and same:          # moved and changed ones are in Changes
