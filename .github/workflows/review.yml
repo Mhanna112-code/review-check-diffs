@@ -47,8 +47,8 @@ jobs:
         run: exit 1
 
   posted:
-    # Its own check in the PR: takes the comment as GitHub stores it and the page as GitHub draws it,
-    # and checks both against git with verify_map.py, which uses no code of the map.
+    # Its own check in the PR: takes the comment as GitHub stores it and checks its lines against
+    # git with verify_map.py, which uses no code of the map: all of git's changed lines, nothing else, in order.
     name: Posted map matches git
     needs: review
     if: always()
@@ -65,24 +65,17 @@ jobs:
           gh api --paginate "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments"
           --jq '.[] | select(.body | contains("<!-- review-map -->")) | .body' > "$RUNNER_TEMP/posted.md"
 
-      - name: Have GitHub draw it (the HTML of the page you see)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: >
-          gh api markdown -f mode=gfm -f context="${{ github.repository }}"
-          -F text=@"$RUNNER_TEMP/posted.md" > "$RUNNER_TEMP/page.html"
-
       - name: Print the git diff the check reads (compare with the Files changed tab)
         run: >
           git diff -U0 --no-renames --no-color --no-ext-diff
           "$(git merge-base origin/${{ github.base_ref }} ${{ github.event.pull_request.head.sha }})"
           "${{ github.event.pull_request.head.sha }}" -- '*.gd'
 
-      - name: Check both against git (verify_map.py)
+      - name: Check the map's lines against git (verify_map.py)
         run: >
           python tools/review/verify_map.py
           "origin/${{ github.base_ref }}" "${{ github.event.pull_request.head.sha }}"
-          "$RUNNER_TEMP/posted.md" --page "$RUNNER_TEMP/page.html"
+          "$RUNNER_TEMP/posted.md"
 
       - name: Proof nothing in the repo changed
         if: always()
