@@ -4,10 +4,10 @@ extends Node
 const SPEED := 5.0
 var health := 100
 const JUMP := 8.0
-var lives := 3
-
-
-func _ready() -> void:
+var lives := 5
+## Starts the game.
+## (the entry point)
+func _ready() -> void:  # entry point
 	print(add(1, 2))
 	print(greet("diver"))
 	print(health)
