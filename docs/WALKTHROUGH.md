@@ -59,13 +59,18 @@ an enum's values, a function's body.
 | `extras.gd`'s `class_name` and file `##` lines | "lines outside functions and members" |
 | `wrap_gift`: moved from `old_home.gd` to `new_home.gd`, unchanged | **not in Changes.** Files: `old_home.gd removed`, then just "Moved to walk/new_home.gd" |
 | `tag_price`: moved and changed | under `new_home.gd`'s `_ready`, "moved from walk/old_home.gd" |
+| `WRAP_COST`: a constant moved and changed (2 → 3) | under `new_home.gd`'s `_ready`, "moved from walk/old_home.gd" |
+| `old_only`: deleted with its file, not moved | on its own, removed |
 | `_ready` and `GIFT_LIMIT`, new in the new file | `_ready` on its own (Godot calls it), `GIFT_LIMIT` under it |
 
 ## 4. Files
 
-Every changed file with new / modified / removed. Under a new or modified file: **Functions (n)**
-and **Variables (n)** (signals, enums, constants and preloads count as Variables), closed until
-clicked. They list only **new** things, each with a checkbox and a link, no code. The checkbox is
+Every changed file with new / modified / removed. Under each file: **Functions (n)** and
+**Variables (n)** (signals, enums, constants and preloads count as Variables), closed until
+clicked. They list that file's **new, modified and removed** things (not code that only moved),
+each with a checkbox, its tag and a link (a removed one links into the version before the PR), no
+code. `new_home.gd` (a new file) lists two modified things that moved in and changed;
+`old_home.gd` (removed) lists the function it deleted. The checkbox is
 the same one as that thing's entry in Changes: tick it in either place and both are ticked. Under
 a file code moved out of: one line, "Moved to …", nothing under it. `stand.tscn` (not a script)
 is listed; its diff is in the Files changed tab.
